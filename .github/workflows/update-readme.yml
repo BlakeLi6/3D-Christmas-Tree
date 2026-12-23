@@ -1,0 +1,90 @@
+name: Update README Pages Links
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update README links
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          from pathlib import Path
+          from urllib.parse import quote
+
+          owner = os.environ["REPO_OWNER"].lower()
+          repo = os.environ["REPO_NAME"]
+
+          if repo.lower() == f"{owner}.github.io":
+              base_url = f"https://{owner}.github.io/"
+          else:
+              base_url = f"https://{owner}.github.io/{quote(repo)}/"
+
+          ignored = {".git", ".github", "node_modules"}
+          ignored_files = {"index-zh.html"}
+          html_files = []
+          for p in Path(".").rglob("*.html"):
+              if any(part in ignored for part in p.parts) or p.name in ignored_files:
+                  continue
+              html_files.append(p.as_posix())
+
+          # index.html first, then root-level files, then nested paths
+          html_files.sort(key=lambda s: (0 if s == "index.html" else 1, s.count("/"), s.lower()))
+
+          lines = []
+          for rel in html_files:
+              if rel == "index.html":
+                  url = base_url
+              elif rel.endswith("/index.html"):
+                  folder = rel[: -len("index.html")]
+                  url = base_url + quote(folder, safe="/")
+              else:
+                  url = base_url + quote(rel, safe="/")
+              lines.append(f"- [{rel}]({url})")
+
+          if not lines:
+              lines.append(f"- {base_url}")
+
+          block = "<!-- PAGES_LINKS_START -->\n" + "\n".join(lines) + "\n<!-- PAGES_LINKS_END -->"
+
+          readme_path = Path("README.md")
+          content = readme_path.read_text(encoding="utf-8")
+          pattern = re.compile(r"<!-- PAGES_LINKS_START -->.*?<!-- PAGES_LINKS_END -->", re.DOTALL)
+          if not pattern.search(content):
+              raise SystemExit("README.md is missing PAGES_LINKS markers.")
+
+          updated = pattern.sub(block, content)
+          if updated != content:
+              readme_path.write_text(updated, encoding="utf-8")
+              print("Updated README.md with:\n" + block)
+          else:
+              print("README.md links are already up to date.")
+          EOF
+
+      - name: Commit and push changes
+        run: |
+          if git diff --quiet README.md; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "docs: auto-update GitHub Pages links [skip ci]"
+          git push
