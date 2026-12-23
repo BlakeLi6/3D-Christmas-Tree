@@ -579,6 +579,7 @@
     const vinylBadge = document.getElementById('vinylBadge');
 
     bgMusic.volume = 0.72;
+    bgMusic.loop = true;
     let userPaused = false;
 
     function updateVinylUI(isPlaying) {
@@ -658,10 +659,6 @@
       hintText.classList.remove('visible');
       controlsBar.classList.remove('visible');
       introOverlay.classList.remove('hidden');
-      bgMusic.currentTime = 0;
-      if (!userPaused) {
-        playMusic();
-      }
 
       // 把所有粒子瞬移回“树的家”，方便下一次重新演一遍出场
       for (const p of particles) {
