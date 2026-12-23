@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Christmas Tree for My bae Zoe</title>
+  <style>
+    /* 页面样式：全屏黑底、禁止滚动条 */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: radial-gradient(circle at center, #081510 0%, #020504 65%, #000000 100%);
+      overflow: hidden;
+      height: 100vh;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #fff;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    /* 右下角小按钮 */
+    .controls {
+      position: fixed;
+      bottom: 24px;
+      right: 24px; 
+      display: flex;
+      gap: 10px;
+      z-index: 10;
+    }
+    button {
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 215, 0, 0.45);
+      background: rgba(0, 0, 0, 0.45);
+      color: #ffd700;
+      font-size: 14px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: background 0.2s, transform 0.1s;
+    }
+    button:hover {
+      background: rgba(255, 215, 0, 0.18);
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    .hint {
+      position: fixed;
+      bottom: 28px;
+      left: 24px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.45);
+      letter-spacing: 0.5px;
+      pointer-events: none;
+    }
+    /* 开场文字遮罩层：居中显示、点击后淡出 */
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      z-index: 20;
+      cursor: pointer;
+      transition: opacity 1s ease;
+    }
+    .intro-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .intro-title {
+      font-family: "Snell Roundhand", "Brush Script MT", "Apple Chancery", "Lucida Calligraphy", "Segoe Script", cursive;
+      font-weight: 400;
+      font-size: clamp(42px, 6.8vw, 88px);
+      line-height: 1.25;
+      letter-spacing: 0.02em;
+      text-align: center;
+      max-width: 94vw;
+      padding: 0.25em 0.55em;
+      color: #ffe8a3;
+      text-shadow: 0 0 28px rgba(255, 215, 100, 0.65), 0 0 60px rgba(255, 190, 60, 0.25);
+      /* 用柔和的渐变遮罩实现从左到右逐渐浮现 */
+      -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 44%, transparent 56%, transparent 100%);
+      -webkit-mask-size: 300% 100%;
+      -webkit-mask-repeat: no-repeat;
+      -webkit-mask-position: 100% 0;
+      mask-image: linear-gradient(90deg, #000 0%, #000 44%, transparent 56%, transparent 100%);
+      mask-size: 300% 100%;
+      mask-repeat: no-repeat;
+      mask-position: 100% 0;
+      animation: revealLeftToRight 3.2s ease-in-out 0.3s forwards;
+    }
+    .intro-tip {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255, 232, 163, 0.6);
+      opacity: 0;
+      animation: fadeTip 1.4s ease-out 2.9s forwards, breathe 2.6s ease-in-out 4.3s infinite;
+    }
+    /* 底部按钮与提示在开场结束后再淡入 */
+    .ui-fade {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1.2s ease;
+    }
+    .ui-fade.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    @keyframes revealLeftToRight {
+      from {
+        -webkit-mask-position: 100% 0;
+        mask-position: 100% 0;
+      }
+      to {
+        -webkit-mask-position: 0% 0;
+        mask-position: 0% 0;
+      }
+    }
+    @keyframes fadeTip {
+      to {
+        opacity: 0.6;
+      }
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.85; }
+    }
+    /* 左上角迷你黑胶唱片播放器 */
+    .vinyl-widget {
+      position: fixed;
+      top: 22px;
+      left: 22px;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1s ease;
+    }
+    .vinyl-widget.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .vinyl-player {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      cursor: pointer;
+      filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.75));
+      transition: transform 0.2s ease;
+    }
+    .vinyl-player:hover {
+      transform: scale(1.06);
+    }
+    .vinyl-player:active {
+      transform: scale(0.97);
+    }
+    .vinyl-disc {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      /* 黑胶唱片同心纹路 + 金属光泽 */
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 45%),
+        repeating-radial-gradient(
+          circle at 50% 50%,
+          #141414 0px,
+          #141414 1.5px,
+          #242424 2.2px,
+          #121212 3.2px
+        );
+      border: 1px solid rgba(255, 215, 100, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: spinVinyl 9s linear infinite;
+      animation-play-state: paused;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    }
+    .vinyl-disc::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(
+        from 20deg,
+        transparent 0deg 35deg,
+        rgba(255, 255, 255, 0.14) 55deg,
+        transparent 80deg 215deg,
+        rgba(255, 255, 255, 0.11) 235deg,
+        transparent 260deg 360deg
+      );
+      pointer-events: none;
+    }
+    .vinyl-player.playing .vinyl-disc {
+      animation-play-state: running;
+      box-shadow:
+        0 0 18px rgba(255, 215, 100, 0.26),
+        0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+    }
+    .vinyl-cover {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: center 22%;
+      border: 1.5px solid rgba(255, 232, 163, 0.45);
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .vinyl-spindle {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #0d0d0d;
+      border: 1.5px solid #ffd875;
+      z-index: 2;
+      pointer-events: none;
+    }
+    /* 迷你唱针 */
+    .vinyl-arm {
+      position: absolute;
+      top: -6px;
+      right: -10px;
+      width: 34px;
+      height: 6px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #e8c973, #9e7e32);
+      transform-origin: 30px 3px;
+      transform: rotate(-52deg);
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .vinyl-arm::before {
+      content: "";
+      position: absolute;
+      right: 1px;
+      top: -2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffe8a3, #7a5f1f);
+      border: 1px solid #3c2e0e;
+    }
+    .vinyl-player.playing .vinyl-arm {
+      transform: rotate(-28deg);
+    }
+    /* 悬停提示图标 */
+    .vinyl-badge {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.38);
+      color: #ffe8a3;
+      font-size: 16px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .vinyl-player:hover .vinyl-badge {
+      opacity: 1;
+    }
+    .vinyl-label {
+      font-family: Georgia, "Times New Roman", serif;
+      color: rgba(255, 232, 163, 0.85);
+      line-height: 1.35;
+      pointer-events: none;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+    }
+    .vinyl-label .song-title {
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+    .vinyl-label .song-artist {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 232, 163, 0.5);
+    }
+    @keyframes spinVinyl {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <!-- 唯一的画布：所有 3D 效果都画在这里 -->
+  <canvas id="scene"></canvas>
+
+  <!-- 背景音乐（独立文件，和 index.html 放在同一目录即可） -->
+  <audio id="bgMusic" loop preload="auto" autoplay src="./music.mp3"></audio>
+
+  <!-- 左上角黑胶唱片 -->
+  <div id="vinylWidget" class="vinyl-widget visible">
+    <div id="vinylPlayer" class="vinyl-player" title="Play / Pause Music">
+      <div class="vinyl-disc">
+        <img class="vinyl-cover" src="./cover.jpg" alt="Album Cover" />
+        <div class="vinyl-spindle"></div>
+      </div>
+      <div class="vinyl-arm"></div>
+      <div id="vinylBadge" class="vinyl-badge">▶</div>
+    </div>
+    <div class="vinyl-label">
+      <div class="song-title">All I Want For Christmas Is You</div>
+      <div class="song-artist">Mariah Carey</div>
+    </div>
+  </div>
+
+  <!-- 开屏文字 -->
+  <div id="introOverlay" class="intro-overlay">
+    <div class="intro-title">A Christmas Tree for My Babe Zoe</div>
+    <div class="intro-tip">Click anywhere to begin</div>
+  </div>
+
+  <div id="hintText" class="hint ui-fade">Drag to rotate · Scroll to zoom</div>
+  <div id="controlsBar" class="controls ui-fade">
+    <button id="toggleState">Disperse</button>
+    <button id="toggleRotate">Pause</button>
+    <button id="replayIntro">Replay</button>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. 基础配置区（想改效果，先从这里改起！）
+    //    可以把 JS 里的 const 理解成 Python 里的变量，{} 就是 dict
+    // =========================================================
+    const CONFIG = {
+      treeHeight: 420,      // 树的高度
+      treeRadius: 170,      // 树底部的半径（越大越胖）
+      leafCount: 2400,      // 绿色松针粒子数量
+      ribbonCount: 280,     // 金色螺旋丝带粒子数量
+      lightCount: 140,      // 闪烁彩灯数量
+      snowCount: 250,       // 飘雪数量
+      cameraDist: 500,      // 眼睛离树多远（越小越近）
+      fov: 520,             // 透视强度
+      autoRotateSpeed: 0.002, // 自动旋转速度
+      // 开场出场时间表（单位：秒，想调快调慢直接改这里！）
+      intro: {
+        ribbonDuration: 3.4, // 金色丝带从底部绕到星星需要几秒
+        starStart: 3.1,      // 第几秒开始点亮树顶星星
+        starDuration: 0.9,   // 星星亮起来的动画时长
+        leafStart: 3.6,      // 第几秒开始浮现绿色树叶
+        leafDuration: 2.8,   // 绿色树叶完全浮现需要几秒
+        lightStart: 4.6,     // 第几秒开始点亮彩色小灯泡
+        lightDuration: 1.6,  // 彩灯亮起的时长
+        uiShowAt: 5.0        // 第几秒显示底部按钮
+      }
+    };
+
+    const LIGHT_COLORS = ['#ff4d4f', '#ffd700', '#40a9ff', '#ff85c0', '#73d13d'];
+
+    // =========================================================
+    // 2. 初始化画布（适配高清屏幕）
+    // =========================================================
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let width = 0;
+    let height = 0;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // 写个小工具函数（相当于 Python 的 random.uniform(a, b)）
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    // 把“散开位置”生成一个随机球体里的点
+    function randomSpherePoint(radius) {
+      const theta = rand(0, Math.PI * 2);
+      const phi = Math.acos(rand(-1, 1));
+      const r = radius * Math.cbrt(Math.random());
+      return {
+        x: r * Math.sin(phi) * Math.cos(theta),
+        y: r * Math.cos(phi),
+        z: r * Math.sin(phi) * Math.sin(theta)
+      };
+    }
+
+    // =========================================================
+    // 3. 造粒子列表（相当于 Python 里的 list of dict）
+    //    每个粒子都记住了两个家：
+    //      - treeX / treeY / treeZ   : 聚成树时的位置
+    //      - chaosX / chaosY / chaosZ: 散开时的位置
+    // =========================================================
+    const particles = [];
+
+    // 3.1 绿色树叶（圆锥形）
+    for (let i = 0; i < CONFIG.leafCount; i++) {
+      // t 从 0（树底）到 1（树顶）
+      // 用 1 - Math.sqrt(Math.random()) 让底部稍微密一点、更好看
+      const t = 1 - Math.sqrt(Math.random());
+      const y = (0.5 - t) * CONFIG.treeHeight;          // 注意画布 y 轴向下为正
+      const maxR = CONFIG.treeRadius * (1 - t);         // 越往上半径越小
+      const r = maxR * (0.15 + 0.85 * Math.sqrt(Math.random()));
+      const angle = rand(0, Math.PI * 2);
+      const chaos = randomSpherePoint(340);
+
+      // 外层略亮、内层略深
+      const shade = r / (maxR + 0.001);
+      const green = Math.floor(110 + shade * 110);
+      const red = Math.floor(10 + shade * 35);
+      const blue = Math.floor(45 + shade * 40);
+
+      particles.push({
+        type: 'leaf',
+        heightT: t, // 记住自己的高度百分比：0 = 树底，1 = 树顶
+        treeX: Math.cos(angle) * r,
+        treeY: y,
+        treeZ: Math.sin(angle) * r,
+        chaosX: chaos.x,
+        chaosY: chaos.y,
+        chaosZ: chaos.z,
+        x: 0, y: 0, z: 0,
+        size: rand(1.6, 3.2),
+        color: `rgb(${red}, ${green}, ${blue})`,
+        phase: rand(0, Math.PI * 2),
+        speed: rand(1.0, 2.5)
+      });
+    }
+
+    // 3.2 金色螺旋丝带（绕着圆锥转 6 圈）
+    const turns = 6;
+    const ribbonPoints = []; // 额外存一份按顺序排列的丝带点，方便画“流星尾迹”
+    for (let i = 0; i < CONFIG.ribbonCount; i++) {
+      const t = i / CONFIG.ribbonCount;
+      const y = (0.5 - t) * CONFIG.treeHeight;
+      const r = CONFIG.treeRadius * (1 - t) + 5;
+      const angle = t * Math.PI * 2 * turns;
+      const chaos = randomSpherePoint(360);
+
+      const rp = {
+        type: 'ribbon',
+        heightT: t,
+        treeX: Math.cos(angle) * r,
+        treeY: y,
+        treeZ: Math.sin(angle) * r,
+        chaosX: chaos.x,
+        chaosY: chaos.y,
+        chaosZ: chaos.z,
+        x: 0, y: 0, z: 0,
+        size: rand(2.2, 3.6),
+        color: '#ffd86b',
+        phase: rand(0, Math.PI * 2),
+        speed: rand(2.0, 3.5)
+      };
+      particles.push(rp);
+      ribbonPoints.push(rp);
+    }
+
+    // 3.3 彩色小灯泡（贴在树表面）
+    for (let i = 0; i < CONFIG.lightCount; i++) {
+      const t = 1 - Math.sqrt(Math.random());
+      const y = (0.5 - t) * CONFIG.treeHeight;
+      const r = CONFIG.treeRadius * (1 - t) + 6;
+      const angle = rand(0, Math.PI * 2);
+      const chaos = randomSpherePoint(380);
+
+      particles.push({
+        type: 'light',
+        heightT: t,
+        treeX: Math.cos(angle) * r,
+        treeY: y,
+        treeZ: Math.sin(angle) * r,
+        chaosX: chaos.x,
+        chaosY: chaos.y,
+        chaosZ: chaos.z,
+        x: 0, y: 0, z: 0,
+        size: rand(3.5, 5.5),
+        color: LIGHT_COLORS[i % LIGHT_COLORS.length],
+        phase: rand(0, Math.PI * 2),
+        speed: rand(2.5, 5.0)
+      });
+    }
+
+    // 3.4 树顶金色五角星（当作一个特殊粒子放在最顶部）
+    const starChaos = randomSpherePoint(260);
+    const star = {
+      treeX: 0,
+      treeY: -CONFIG.treeHeight / 2 - 18,
+      treeZ: 0,
+      chaosX: starChaos.x,
+      chaosY: starChaos.y,
+      chaosZ: starChaos.z,
+      x: 0, y: 0, z: 0
+    };
+
+    // 初始化：把所有粒子的当前位置先放在“树”上
+    for (const p of particles) {
+      p.x = p.treeX;
+      p.y = p.treeY;
+      p.z = p.treeZ;
+    }
+    star.x = star.treeX;
+    star.y = star.treeY;
+    star.z = star.treeZ;
+
+    // 3.5 飘雪（独立在背景中下落）
+    const snow = [];
+    for (let i = 0; i < CONFIG.snowCount; i++) {
+      snow.push({
+        x: rand(-600, 600),
+        y: rand(-420, 420),
+        z: rand(-400, 400),
+        vy: rand(0.4, 1.3),
+        vx: rand(-0.25, 0.25),
+        size: rand(1.2, 2.8),
+        alpha: rand(0.25, 0.75)
+      });
+    }
+
+    // =========================================================
+    // 4. 交互状态（开场阶段、旋转、缩放、散开/聚成树、鼠标拖拽）
+    // =========================================================
+    let phase = 'intro';     // 'intro' = 开屏文字，'revealing' = 逐层显现，'ready' = 正常展示
+    let revealStart = 0;     // 点击开启那一刻的时间（秒）
+    let currentTime = 0;     // 当前动画时间（秒）
+
+    let isFormed = true;     // true = 圣诞树，false = 散开
+    let autoRotate = true;
+    let rotY = 0;            // 左右旋转角度
+    let rotX = 0.14;         // 上下俯仰角度
+    let zoom = 1;            // 缩放倍率
+
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    // 限制数值在 0~1 之间，并用平滑曲线过渡（相当于缓入缓出）
+    function clamp01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    const introOverlay = document.getElementById('introOverlay');
+    const hintText = document.getElementById('hintText');
+    const controlsBar = document.getElementById('controlsBar');
+    const btnState = document.getElementById('toggleState');
+    const btnRotate = document.getElementById('toggleRotate');
+    const btnReplay = document.getElementById('replayIntro');
+    const bgMusic = document.getElementById('bgMusic');
+    const vinylWidget = document.getElementById('vinylWidget');
+    const vinylPlayer = document.getElementById('vinylPlayer');
+    const vinylBadge = document.getElementById('vinylBadge');
+
+    bgMusic.volume = 0.72;
+    let userPaused = false;
+
+    function updateVinylUI(isPlaying) {
+      vinylPlayer.classList.toggle('playing', isPlaying);
+      vinylBadge.textContent = isPlaying ? '❚❚' : '▶';
+    }
+
+    function removeUnlockListeners() {
+      window.removeEventListener('pointerdown', unlockAudio, true);
+      window.removeEventListener('touchstart', unlockAudio, true);
+      window.removeEventListener('keydown', unlockAudio, true);
+    }
+
+    function playMusic() {
+      const promise = bgMusic.play();
+      if (promise && typeof promise.then === 'function') {
+        promise.then(() => {
+          updateVinylUI(true);
+          removeUnlockListeners();
+        }).catch(() => {
+          updateVinylUI(false);
+        });
+      } else {
+        updateVinylUI(!bgMusic.paused);
+      }
+    }
+
+    // 如果浏览器拦截了“打开即自动播放”，在用户第一次点击/触摸/按键时立刻补播
+    function unlockAudio(e) {
+      if (vinylPlayer.contains(e.target)) return;
+      if (userPaused) {
+        removeUnlockListeners();
+        return;
+      }
+      playMusic();
+    }
+
+    function toggleMusic(e) {
+      e.stopPropagation();
+      if (bgMusic.paused) {
+        userPaused = false;
+        playMusic();
+      } else {
+        userPaused = true;
+        bgMusic.pause();
+        updateVinylUI(false);
+      }
+    }
+
+    vinylPlayer.addEventListener('click', toggleMusic);
+    vinylPlayer.addEventListener('pointerdown', (e) => e.stopPropagation());
+    bgMusic.addEventListener('play', () => updateVinylUI(true));
+    bgMusic.addEventListener('pause', () => updateVinylUI(false));
+
+    // 打开网页立刻尝试自动播放，并挂载兜底解锁监听
+    window.addEventListener('pointerdown', unlockAudio, true);
+    window.addEventListener('touchstart', unlockAudio, true);
+    window.addEventListener('keydown', unlockAudio, true);
+    playMusic();
+
+    function startReveal() {
+      if (phase !== 'intro') return;
+      phase = 'revealing';
+      revealStart = currentTime;
+      isFormed = true;
+      btnState.textContent = 'Disperse';
+      introOverlay.classList.add('hidden');
+      if (!userPaused && bgMusic.paused) {
+        playMusic();
+      }
+    }
+
+    function replayAll() {
+      phase = 'intro';
+      isFormed = true;
+      btnState.textContent = 'Disperse';
+      hintText.classList.remove('visible');
+      controlsBar.classList.remove('visible');
+      introOverlay.classList.remove('hidden');
+      bgMusic.currentTime = 0;
+      if (!userPaused) {
+        playMusic();
+      }
+
+      // 把所有粒子瞬移回“树的家”，方便下一次重新演一遍出场
+      for (const p of particles) {
+        p.x = p.treeX;
+        p.y = p.treeY;
+        p.z = p.treeZ;
+      }
+      star.x = star.treeX;
+      star.y = star.treeY;
+      star.z = star.treeZ;
+
+      // 重新触发文字浮现的 CSS 动画
+      const title = introOverlay.querySelector('.intro-title');
+      const tip = introOverlay.querySelector('.intro-tip');
+      title.style.animation = 'none';
+      tip.style.animation = 'none';
+      void title.offsetWidth; // 强制浏览器重新计算一次样式
+      title.style.animation = '';
+      tip.style.animation = '';
+    }
+
+    introOverlay.addEventListener('click', startReveal);
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (phase === 'intro') return;
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      rotY += dx * 0.008;
+      rotX = Math.max(-0.6, Math.min(0.8, rotX + dy * 0.006));
+    });
+    window.addEventListener('pointerup', () => {
+      dragging = false;
+    });
+    canvas.addEventListener('wheel', (e) => {
+      if (phase === 'intro') return;
+      e.preventDefault();
+      zoom = Math.max(0.55, Math.min(1.8, zoom - e.deltaY * 0.001));
+    }, { passive: false });
+
+    btnState.addEventListener('click', () => {
+      isFormed = !isFormed;
+      btnState.textContent = isFormed ? 'Disperse' : 'Assemble';
+    });
+    btnRotate.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      btnRotate.textContent = autoRotate ? 'Pause' : 'Resume';
+    });
+    btnReplay.addEventListener('click', replayAll);
+
+    // =========================================================
+    // 5. 核心 3D 数学：把 3D 坐标 (x, y, z) 投射到 2D 屏幕上
+    //    就这几行公式！学会它你就入门 3D 渲染了
+    // =========================================================
+    function project(x, y, z) {
+      // 绕 Y 轴（左右）旋转
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const x1 = x * cosY - z * sinY;
+      const z1 = x * sinY + z * cosY;
+
+      // 绕 X 轴（俯仰）旋转
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
+
+      // 透视除法：越远（z2 越大）看起来越小
+      const depth = CONFIG.cameraDist / zoom + z2;
+      if (depth <= 10) return null; // 在眼睛后面就不画了
+      const scale = CONFIG.fov / depth;
+
+      return {
+        sx: width / 2 + x1 * scale,
+        sy: height / 2 + y2 * scale,
+        scale,
+        z: z2
+      };
+    }
+
+    // 画一颗发光的五角星
+    function drawStar(cx, cy, outerR, innerR, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // 背后柔和金色光晕
+      const pulse = 1 + Math.sin(time * 3) * 0.12;
+      const glowR = outerR * 3.2 * pulse;
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, glowR);
+      grad.addColorStop(0, 'rgba(255, 240, 150, 0.9)');
+      grad.addColorStop(0.35, 'rgba(255, 210, 50, 0.35)');
+      grad.addColorStop(1, 'rgba(255, 210, 50, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 五角星本体
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#ffe678';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // =========================================================
+    // 6. 动画主循环（每秒运行约 60 次）
+    // =========================================================
+    function animate(now) {
+      const time = now * 0.001; // 转成秒
+      currentTime = time;
+
+      // 清空上一帧画面
+      ctx.clearRect(0, 0, width, height);
+
+      if (autoRotate && !dragging) {
+        rotY += CONFIG.autoRotateSpeed;
+      }
+
+      // --- 计算当前开场各个部分的显现进度（都是 0 ~ 1 之间的数）---
+      const introCfg = CONFIG.intro;
+      const elapsed = phase === 'intro' ? -1 : time - revealStart;
+
+      let ribbonProg = 0; // 金色丝带爬到了百分之多少
+      let starProg = 0;   // 树顶星星亮到了百分之多少
+      let leafProg = 0;   // 绿色树叶浮现了百分之多少
+      let lightProg = 0;  // 彩色小灯泡亮到了百分之多少
+
+      if (phase === 'revealing') {
+        ribbonProg = easeOutCubic(clamp01(elapsed / introCfg.ribbonDuration));
+        starProg = easeOutCubic(clamp01((elapsed - introCfg.starStart) / introCfg.starDuration));
+        leafProg = clamp01((elapsed - introCfg.leafStart) / introCfg.leafDuration);
+        lightProg = clamp01((elapsed - introCfg.lightStart) / introCfg.lightDuration);
+
+        if (elapsed >= introCfg.uiShowAt) {
+          hintText.classList.add('visible');
+          controlsBar.classList.add('visible');
+        }
+        // 全部出场动画播完后进入正常展示模式
+        const finishAt = Math.max(
+          introCfg.ribbonDuration,
+          introCfg.starStart + introCfg.starDuration,
+          introCfg.leafStart + introCfg.leafDuration,
+          introCfg.lightStart + introCfg.lightDuration
+        );
+        if (elapsed >= finishAt) {
+          phase = 'ready';
+        }
+      } else if (phase === 'ready') {
+        ribbonProg = 1;
+        starProg = 1;
+        leafProg = 1;
+        lightProg = 1;
+      }
+
+      // --- 6.1 画背景飘雪（开屏时就在温柔地下雪）---
+      for (const s of snow) {
+        s.y += s.vy;
+        s.x += s.vx + Math.sin(time + s.z) * 0.1;
+        if (s.y > 420) {
+          s.y = -420;
+          s.x = rand(-600, 600);
+        }
+        const p = project(s.x, s.y, s.z);
+        if (!p) continue;
+        ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, Math.max(0.6, s.size * p.scale), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 开屏文字阶段：只留静谧飘雪，不画圣诞树
+      if (phase === 'intro') {
+        requestAnimationFrame(animate);
+        return;
+      }
+
+      // --- 6.2 更新并投影所有树上的粒子 ---
+      const projected = [];
+      const follow = 0.07; // 每一帧向目标靠近 7%（越小飞得越慢越柔和）
+
+      for (const p of particles) {
+        const tx = isFormed ? p.treeX : p.chaosX;
+        const ty = isFormed ? p.treeY : p.chaosY;
+        const tz = isFormed ? p.treeZ : p.chaosZ;
+
+        p.x += (tx - p.x) * follow;
+        p.y += (ty - p.y) * follow;
+        p.z += (tz - p.z) * follow;
+
+        const screen = project(p.x, p.y, p.z);
+        if (screen) {
+          projected.push({ p, screen });
+        }
+      }
+
+      // 深度排序：先把远的画在下面，再把近的画在上面
+      projected.sort((a, b) => b.screen.z - a.screen.z);
+
+      // --- 6.3 画出所有粒子（开启 lighter 叠加模式，重叠的地方会发光）---
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      for (const item of projected) {
+        const { p, screen } = item;
+        const radius = Math.max(0.8, p.size * screen.scale);
+        const twinkle = 0.65 + 0.35 * Math.sin(time * p.speed + p.phase);
+
+        // 根据出场进度算出这颗粒子此刻该有多“透明”
+        let revealAlpha = 1;
+        if (p.type === 'ribbon') {
+          // 丝带：从底部（heightT=0）一路亮到顶部（heightT=1）
+          revealAlpha = clamp01((ribbonProg - p.heightT) * 18);
+        } else if (p.type === 'leaf') {
+          // 树叶：微微带一点从下往上波浪浮现的感觉
+          revealAlpha = easeOutCubic(clamp01((leafProg * 1.35) - p.heightT * 0.35));
+        } else if (p.type === 'light') {
+          revealAlpha = easeOutCubic(clamp01((lightProg * 1.3) - p.heightT * 0.3));
+        }
+        if (revealAlpha <= 0.01) continue;
+
+        if (p.type === 'light') {
+          // 彩灯：外层光晕 + 中间亮芯
+          const glowR = radius * 3.2 * twinkle;
+          const grad = ctx.createRadialGradient(screen.sx, screen.sy, 0, screen.sx, screen.sy, glowR);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.28, p.color);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = (isFormed ? twinkle : 0.4) * revealAlpha;
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(screen.sx, screen.sy, glowR, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // 树叶 / 金色丝带
+          ctx.globalAlpha = (p.type === 'ribbon' ? 0.55 + twinkle * 0.45 : 0.55 + twinkle * 0.35) * revealAlpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(screen.sx, screen.sy, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 丝带正在往上爬的时候，在最前端画一颗明亮的“流星光头”
+      if (phase === 'revealing' && ribbonProg > 0 && ribbonProg < 1) {
+        const headIdx = Math.min(ribbonPoints.length - 1, Math.floor(ribbonProg * ribbonPoints.length));
+        const hp = ribbonPoints[headIdx];
+        const hScreen = project(hp.x, hp.y, hp.z);
+        if (hScreen) {
+          const headR = 24 * hScreen.scale;
+          const headGrad = ctx.createRadialGradient(hScreen.sx, hScreen.sy, 0, hScreen.sx, hScreen.sy, headR);
+          headGrad.addColorStop(0, 'rgba(255, 255, 230, 1)');
+          headGrad.addColorStop(0.25, 'rgba(255, 216, 100, 0.85)');
+          headGrad.addColorStop(1, 'rgba(255, 190, 40, 0)');
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = headGrad;
+          ctx.beginPath();
+          ctx.arc(hScreen.sx, hScreen.sy, headR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+
+      // --- 6.4 画树顶五角星（丝带绕到顶部时从 0 放大绽放）---
+      const starTX = isFormed ? star.treeX : star.chaosX;
+      const starTY = isFormed ? star.treeY : star.chaosY;
+      const starTZ = isFormed ? star.treeZ : star.chaosZ;
+      star.x += (starTX - star.x) * follow;
+      star.y += (starTY - star.y) * follow;
+      star.z += (starTZ - star.z) * follow;
+
+      const starScreen = project(star.x, star.y, star.z);
+      if (starScreen && starProg > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = starProg;
+        drawStar(
+          starScreen.sx,
+          starScreen.sy,
+          18 * starScreen.scale * starProg,
+          8 * starScreen.scale * starProg,
+          time
+        );
+        ctx.restore();
+      }
+
+      // 下一帧继续调用自己
+      requestAnimationFrame(animate);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
