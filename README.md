@@ -2,7 +2,7 @@
 
 在线预览（链接由 GitHub Actions 自动更新）：
 <!-- PAGES_LINKS_START -->
-- [index.html](https://blakeli6.github.io/3D-/)
+- [index.html](https://blakeli6.github.io/3D-Christmas-Tree/)
 <!-- PAGES_LINKS_END -->
 
 基于纯 HTML5 Canvas、CSS 和原生 JavaScript 实现的轻量级 3D 交互圣诞树——零依赖，无需构建工具，双击即可打开预览。
@@ -36,7 +36,7 @@
 
 Live preview (auto-updated by GitHub Actions):
 <!-- PAGES_LINKS_START -->
-- [index.html](https://blakeli6.github.io/3D-/)
+- [index.html](https://blakeli6.github.io/3D-Christmas-Tree/)
 <!-- PAGES_LINKS_END -->
 
 A lightweight, interactive 3D Christmas tree built with pure HTML5 Canvas, CSS, and vanilla JavaScript — zero dependencies, no build step required.
